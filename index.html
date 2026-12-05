@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WORLD DOMINION 0.6.7</title>
+<title>WORLD DOMINION 0.6.8</title>
 
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json" crossorigin>
@@ -232,7 +232,7 @@ footer{
 <header>
  <div class="brand">WORLD <span>DOMINION</span></div>
  <div style="font-size:12px;color:var(--muted)">
-  Prototype 0.6.7 · Historical World Engine
+  Prototype 0.6.8 · Historical World Engine
  </div>
  <div id="date">紀元前3000年</div>
 </header>
@@ -1108,7 +1108,7 @@ placementLayer.append("rect")
   mapboxElement.classList.remove("founding-mode");
   document.getElementById("createNation").classList.remove("active");
   document.getElementById("foundingLocationText").textContent=
-   "建国地点："+location[1].toFixed(2)+"° N/S, "+location[0].toFixed(2)+"° E/W";
+   "建国地点："+Math.abs(location[1]).toFixed(2)+"° "+(location[1]>=0?"N":"S")+", "+Math.abs(location[0]).toFixed(2)+"° "+(location[0]>=0?"E":"W");
   document.getElementById("foundingModal").hidden=false;
   document.getElementById("nationName").value="";
   document.getElementById("nationName").focus();
@@ -1131,6 +1131,7 @@ document.getElementById("createNation").onclick=()=>{
 document.getElementById("cancelFounding").onclick=()=>{
  document.getElementById("foundingModal").hidden=true;
  pendingFoundingLocation=null;
+ document.getElementById("maplabel").textContent="世界地図";
 };
 document.getElementById("foundingForm").addEventListener("submit",event=>{
  event.preventDefault();
