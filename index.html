@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WORLD DOMINION 0.5.4</title>
+<title>WORLD DOMINION 0.5.5</title>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
@@ -221,7 +221,7 @@ footer{
 <header>
  <div class="brand">WORLD <span>DOMINION</span></div>
  <div style="font-size:12px;color:var(--muted)">
-  Prototype 0.5.4 · Terrain & Historical World Engine
+  Prototype 0.5.5 · Terrain & Historical World Engine
  </div>
  <div id="date">紀元前3000年</div>
 </header>
@@ -262,7 +262,7 @@ footer{
  <div class="maplabel" id="maplabel">世界地図 · 読み込み中</div>
  <svg id="world"></svg>
  <button id="terrainToggle" class="terrain-toggle" type="button">⛰ 地形表示：OFF</button>
- <div class="terrain-note">陰影起伏図 · Esri World Hillshade</div>
+ <div class="terrain-note">標高表現・陰影・海底地形 · Esri World Terrain Base</div>
  <div class="legend">
   <span style="color:#f2dfaa">●</span> 都市・集落<br>
   <span style="color:#e5c47d">●</span> 文化圏<br>
@@ -359,17 +359,18 @@ const mapboxElement=document.getElementById("mapbox");
 const terrainGroup=mapGroup.append("g")
  .attr("class","terrain-layer")
  .style("display","none");
+let terrainFeatureGroup=null;
 let terrainReady=false;
 let terrainEnabled=false;
 
-// Natural Earth投影に合わせて全球の陰影起伏画像を一度だけ再投影する。
+// Natural Earth投影に合わせて全球の地形・海底地形画像を一度だけ再投影する。
 // 元画像は緯度経度座標、表示画像は現在のSVG投影座標。
 async function loadTerrain(){
  if(terrainReady)return true;
  const image=new Image();
  image.crossOrigin="anonymous";
  const exportUrl=
-  "https://services.arcgisonline.com/arcgis/rest/services/Elevation/World_Hillshade/MapServer/export"+
+  "https://services.arcgisonline.com/arcgis/rest/services/World_Terrain_Base/MapServer/export"+
   "?bbox=-180,-85,180,85"+
   "&bboxSR=4326&imageSR=4326"+
   "&size=2048,1024&format=png32&transparent=false&f=image";
@@ -441,6 +442,7 @@ async function loadTerrain(){
 function setTerrainMode(enabled){
  terrainEnabled=enabled;
  terrainGroup.style("display",enabled?"":"none");
+ if(terrainFeatureGroup)terrainFeatureGroup.style("display",enabled?"":"none");
  mapboxElement.classList.toggle("terrain-mode",enabled);
  mapGroup.selectAll("path.country")
   .attr("fill",enabled?"#829477":"#61757a")
@@ -1123,6 +1125,107 @@ function renderHistory(){
 }
 
 // ==========================================
+// TERRAIN FEATURES: MAJOR RELIEF AND SEAFLOOR
+// ==========================================
+// 山脈・高原・海溝・海嶺は世界規模の概略表示。
+// 厳密な地形境界や測深データではなく、位置関係を示す参照線・概略面。
+const terrainPlateaus=[
+ {name:"チベット高原",coordinates:[[72,34],[77,36],[84,36],[91,34],[98,31],[96,28],[89,27],[82,29],[76,30],[72,34]]},
+ {name:"イラン高原",coordinates:[[44,37],[51,39],[59,37],[64,32],[61,27],[54,25],[48,29],[44,37]]},
+ {name:"エチオピア高原",coordinates:[[35,15],[39,17],[42,14],[41,8],[37,6],[34,9],[35,15]]},
+ {name:"メキシコ高原",coordinates:[[-111,30],[-105,32],[-99,29],[-97,22],[-103,19],[-108,23],[-111,30]]}
+];
+const terrainLines=[
+ {name:"ヒマラヤ山脈",type:"mountain",points:[[70,34],[75,34],[80,31],[85,29],[90,28],[95,28],[100,27]]},
+ {name:"カラコルム山脈",type:"mountain",points:[[72,37],[76,36],[79,35],[82,36],[85,37]]},
+ {name:"ヒンドゥークシュ山脈",type:"mountain",points:[[62,36],[66,36],[70,35],[73,36]]},
+ {name:"天山山脈",type:"mountain",points:[[70,42],[76,42],[82,43],[88,42],[93,42]]},
+ {name:"アルプス山脈",type:"mountain",points:[[5,44],[8,46],[12,47],[16,47]]},
+ {name:"コーカサス山脈",type:"mountain",points:[[40,43],[44,43],[48,42]]},
+ {name:"アトラス山脈",type:"mountain",points:[[-10,32],[-4,33],[2,34],[8,35],[12,36]]},
+ {name:"ウラル山脈",type:"mountain",points:[[59,68],[60,62],[60,56],[59,51]]},
+ {name:"ロッキー山脈",type:"mountain",points:[[-112,60],[-114,52],[-112,45],[-109,38],[-106,32]]},
+ {name:"アンデス山脈",type:"mountain",points:[[-78,8],[-77,0],[-75,-10],[-73,-20],[-71,-30],[-70,-40],[-72,-52]]},
+ {name:"グレートディバイディング山脈",type:"mountain",points:[[145,-16],[148,-22],[151,-28],[149,-35]]},
+ {name:"マリアナ海溝",type:"trench",points:[[142,22],[145,17],[147,12],[148,7]]},
+ {name:"日本海溝",type:"trench",points:[[145,44],[146,38],[145,32],[143,27]]},
+ {name:"ペルー・チリ海溝",type:"trench",points:[[-82,-5],[-81,-15],[-79,-25],[-77,-38],[-75,-48]]},
+ {name:"トンガ・ケルマデック海溝",type:"trench",points:[[-174,-15],[-177,-25],[179,-35],[176,-40]]},
+ {name:"アリューシャン海溝",type:"trench",points:[[-170,52],[-178,51],[174,50],[168,52]]},
+ {name:"プエルトリコ海溝",type:"trench",points:[[-67,20],[-63,20],[-59,19]]},
+ {name:"大西洋中央海嶺",type:"ridge",points:[[-35,65],[-30,45],[-28,25],[-25,5],[-18,-15],[-12,-35],[-8,-55]]},
+ {name:"東太平洋海膨",type:"ridge",points:[[-110,30],[-112,10],[-110,-10],[-105,-30],[-100,-48]]},
+ {name:"インド洋中央海嶺",type:"ridge",points:[[55,-35],[65,-25],[75,-15],[85,-8],[95,-15]]}
+];
+
+function renderTerrainFeatures(){
+ if(terrainFeatureGroup)terrainFeatureGroup.remove();
+ terrainFeatureGroup=mapGroup.append("g")
+  .attr("class","terrain-features")
+  .style("display",terrainEnabled?"":"none")
+  .attr("pointer-events","none");
+
+ const geoPath=d3.geoPath(projection);
+ terrainFeatureGroup.selectAll("path.terrain-plateau")
+  .data(terrainPlateaus)
+  .join("path")
+  .attr("class","terrain-plateau")
+  .attr("d",d=>geoPath({type:"Polygon",coordinates:[d.coordinates]}))
+  .attr("fill","#d9b66e")
+  .attr("fill-opacity",.17)
+  .attr("stroke","#e6c985")
+  .attr("stroke-opacity",.48)
+  .attr("stroke-width",.8)
+  .attr("vector-effect","non-scaling-stroke");
+
+ const line=d3.line()
+  .x(d=>projection(d)[0])
+  .y(d=>projection(d)[1])
+  .curve(d3.curveCatmullRom.alpha(.45));
+
+ terrainFeatureGroup.selectAll("path.terrain-line")
+  .data(terrainLines)
+  .join("path")
+  .attr("class",d=>"terrain-line "+d.type)
+  .attr("d",d=>line(d.points))
+  .attr("fill","none")
+  .attr("stroke",d=>
+   d.type==="mountain"?"#f0d49a":
+   d.type==="trench"?"#5aa6c9":"#83c4d5"
+  )
+  .attr("stroke-width",d=>d.type==="mountain"?2.2:1.7)
+  .attr("stroke-opacity",d=>d.type==="mountain"?.9:.78)
+  .attr("stroke-dasharray",d=>d.type==="trench"?"4 3":d.type==="ridge"?"2 4":null)
+  .attr("vector-effect","non-scaling-stroke");
+
+ const terrainLabels=[
+  {name:"ヒマラヤ山脈",lon:86,lat:30},
+  {name:"チベット高原",lon:88,lat:33},
+  {name:"アンデス山脈",lon:-73,lat:-23},
+  {name:"ロッキー山脈",lon:-110,lat:44},
+  {name:"アルプス山脈",lon:11,lat:47},
+  {name:"マリアナ海溝",lon:149,lat:15},
+  {name:"大西洋中央海嶺",lon:-27,lat:-2},
+  {name:"ペルー・チリ海溝",lon:-82,lat:-29}
+ ];
+ terrainFeatureGroup.selectAll("text.terrain-label")
+  .data(terrainLabels)
+  .join("text")
+  .attr("class","terrain-label")
+  .attr("x",d=>projection([d.lon,d.lat])[0])
+  .attr("y",d=>projection([d.lon,d.lat])[1])
+  .attr("text-anchor","middle")
+  .attr("font-size",9)
+  .attr("font-weight",700)
+  .attr("fill","#fff0c8")
+  .attr("stroke","#142b38")
+  .attr("stroke-width",2.8)
+  .attr("paint-order","stroke")
+  .attr("vector-effect","non-scaling-stroke")
+  .text(d=>d.name);
+}
+
+// ==========================================
 // 14. MAP DATA
 // ==========================================
 async function loadMap(){
@@ -1158,6 +1261,7 @@ async function loadMap(){
     );
    });
 
+  renderTerrainFeatures();
   createCultureGradients();
   renderHistory();
 
