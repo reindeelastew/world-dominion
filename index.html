@@ -1246,17 +1246,22 @@ function renderTerrainFeatures(){
 // 14. MAP DATA
 // ==========================================
 async function loadMap(){
+ let stage="地図データへの接続";
  try{
   const response=await fetch(
    "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json"
   );
-  if(!response.ok)throw Error("地図データ取得失敗");
+  if(!response.ok)throw Error("HTTP "+response.status);
 
+  stage="地図データのJSON変換";
   const topology=await response.json();
+
+  stage="国境データの変換";
   const countries=topojson.feature(
    topology,topology.objects.countries
   );
 
+  stage="国境線の描画";
   mapGroup.selectAll(".country")
    .data(countries.features)
    .join("path")
@@ -1278,7 +1283,10 @@ async function loadMap(){
     );
    });
 
+  stage="地形レイヤーの描画";
   renderTerrainFeatures();
+
+  stage="歴史レイヤー・文化圏の描画";
   renderHistory();
 
   document.getElementById("maplabel").textContent=
@@ -1291,11 +1299,11 @@ async function loadMap(){
    " 件 / 政治組織 "+historicalPolities.length+" 件";
 
  }catch(error){
-  console.error(error);
+  console.error("WORLD DOMINION loadMap error:",stage,error);
   document.getElementById("maplabel").textContent=
-   "地図データを取得できません";
+   "地図処理エラー："+stage;
   document.getElementById("status").textContent=
-   "ネット接続または地図データを確認してください。";
+   String(error?.message||error);
  }
 }
 
