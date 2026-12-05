@@ -370,10 +370,10 @@ async function loadTerrain(){
  const image=new Image();
  image.crossOrigin="anonymous";
  const exportUrl=
-  "https://services.arcgisonline.com/arcgis/rest/services/World_Terrain_Base/MapServer/export"+
+  "https://services.arcgisonline.com/arcgis/rest/services/Elevation/World_Hillshade/MapServer/export"+
   "?bbox=-180,-85,180,85"+
   "&bboxSR=4326&imageSR=4326"+
-  "&size=2048,1024&format=png32&transparent=false&f=image";
+  "&size=4096,2048&format=jpg&transparent=false&f=image";
 
  try{
   await new Promise((resolve,reject)=>{
@@ -392,8 +392,8 @@ async function loadTerrain(){
   );
 
   const outputCanvas=document.createElement("canvas");
-  outputCanvas.width=width;
-  outputCanvas.height=height;
+  outputCanvas.width=width*2;
+  outputCanvas.height=height*2;
   const outputContext=outputCanvas.getContext("2d");
   const output=outputContext.createImageData(width,height);
   const src=source.data;
@@ -401,9 +401,9 @@ async function loadTerrain(){
   const srcW=sourceCanvas.width;
   const srcH=sourceCanvas.height;
 
-  for(let y=0;y<height;y++){
-   for(let x=0;x<width;x++){
-    const geo=projection.invert([x+.5,y+.5]);
+  for(let y=0;y<height*2;y++){
+   for(let x=0;x<width*2;x++){
+    const geo=projection.invert([(x+.5)/2,(y+.5)/2]);
     if(!geo)continue;
     const lon=geo[0],lat=geo[1];
     if(lon < -180 || lon > 180 || lat < -85 || lat > 85)continue;
@@ -412,7 +412,7 @@ async function loadTerrain(){
     const sy=Math.min(srcH-1,Math.max(0,
      Math.floor((85-lat)/170*srcH)));
     const si=(sy*srcW+sx)*4;
-    const di=(y*width+x)*4;
+    const di=(y*width*2+x)*4;
     dst[di]=src[si];
     dst[di+1]=src[si+1];
     dst[di+2]=src[si+2];
