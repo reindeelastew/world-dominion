@@ -37,3 +37,8 @@ Categorical data is resampled with nearest-mode aggregation, not bilinear interp
 - Run it on a computer with enough free storage and memory. The source archive is several gigabytes.
 - Inspect the generated legend and a preview image before connecting it to the game. The game must map the actual GBLU class codes to terrain categories; do not assume that a numeric code directly means “plain”, “plateau”, or “mountain”.
 - Cite the GBLU authors and dataset when distributing derived data. Check the source record for the current license and attribution requirements.
+
+
+## Inspect the source before conversion
+
+Open the [GBLU inspection notebook in Google Colab](https://colab.research.google.com/github/reindeelastew/world-dominion/blob/main/tools/inspect_gblu.ipynb) and run its cells from top to bottom. It downloads only the smallest ZIP archive from the Zenodo record, extracts it, and reports the actual GeoTIFF CRS, bounds, NoData value, and sample class codes. Use those results to validate or adjust the conversion script before attempting the full dataset.
