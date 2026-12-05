@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 """Convert extracted GBLU GeoTIFF tiles into a compact 0.1-degree global raster.
 
-Input: a directory containing the extracted GBLU GeoTIFF tiles.
-Output:
-  gblu_0.1deg.png       3600 x 1700, palette-index raster (0 = no data)
-  gblu_legend.json     palette index -> original GBLU class code
-
-Requirements:
-  pip install rasterio numpy pillow
+The conversion is resumable: a NumPy mosaic and JSON manifest are checkpointed
+after every N successfully visited tiles. Re-running the command resumes from
+the last checkpoint instead of starting over.
 """
 from __future__ import annotations
 
@@ -41,14 +37,12 @@ def destination_window(bounds):
     north = min(85.0, north)
     if west >= east or south >= north:
         return None
-
     col0 = max(0, int(math.floor((west - WEST) / RESOLUTION)))
     col1 = min(WIDTH, int(math.ceil((east - WEST) / RESOLUTION)))
     row0 = max(0, int(math.floor((NORTH - north) / RESOLUTION)))
     row1 = min(HEIGHT, int(math.ceil((NORTH - south) / RESOLUTION)))
     if col0 >= col1 or row0 >= row1:
         return None
-
     transform = from_origin(
         WEST + col0 * RESOLUTION,
         NORTH - row0 * RESOLUTION,
@@ -58,11 +52,31 @@ def destination_window(bounds):
     return row0, row1, col0, col1, transform
 
 
+def save_checkpoint(mosaic, manifest_path, mosaic_path, processed, failed):
+    temp_mosaic = mosaic_path.with_suffix(".npy.tmp")
+    with temp_mosaic.open("wb") as f:
+        np.save(f, mosaic, allow_pickle=False)
+    temp_mosaic.replace(mosaic_path)
+
+    payload = {
+        "processed": sorted(processed),
+        "failed": failed,
+        "width": WIDTH,
+        "height": HEIGHT,
+        "resolution_degrees": RESOLUTION,
+    }
+    temp_manifest = manifest_path.with_suffix(".json.tmp")
+    temp_manifest.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp_manifest.replace(manifest_path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input_dir", type=Path, help="Folder containing extracted .tif/.tiff tiles")
     parser.add_argument("--output-dir", type=Path, default=Path("gblu_output"))
     parser.add_argument("--max-tiles", type=int, default=0, help="Optional small test; 0 processes all tiles")
+    parser.add_argument("--checkpoint-every", type=int, default=5, help="Save resumable progress every N tiles")
+    parser.add_argument("--fresh", action="store_true", help="Discard the previous checkpoint and start over")
     args = parser.parse_args()
 
     files = sorted([*args.input_dir.rglob("*.tif"), *args.input_dir.rglob("*.tiff")])
@@ -72,51 +86,75 @@ def main():
         files = files[:args.max_tiles]
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    # Keep original class codes until every tile has been mosaicked.
-    mosaic = np.zeros((HEIGHT, WIDTH), dtype=np.uint16)
+    mosaic_path = args.output_dir / "gblu_mosaic_checkpoint.npy"
+    manifest_path = args.output_dir / "gblu_checkpoint.json"
 
-    processed = 0
-    for path in files:
+    if args.fresh:
+        mosaic_path.unlink(missing_ok=True)
+        manifest_path.unlink(missing_ok=True)
+
+    if mosaic_path.exists() and manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("width") != WIDTH or manifest.get("height") != HEIGHT:
+            raise SystemExit("Checkpoint dimensions do not match this converter. Use --fresh to restart.")
+        mosaic = np.load(mosaic_path, allow_pickle=False)
+        processed = set(manifest.get("processed", []))
+        failed = list(manifest.get("failed", []))
+        print(f"既存チェックポイントから再開: {len(processed)}/{len(files)} タイル", flush=True)
+    else:
+        mosaic = np.zeros((HEIGHT, WIDTH), dtype=np.uint16)
+        processed = set()
+        failed = []
+        print("新規変換を開始します。", flush=True)
+
+    checkpoint_every = max(1, args.checkpoint_every)
+    visited_this_run = 0
+
+    for i, path in enumerate(files, 1):
+        rel = str(path.relative_to(args.input_dir))
+        if rel in processed:
+            continue
         try:
             with rasterio.open(path) as src:
-                if src.count < 1:
-                    continue
-                # GBLU v1.1 inspection confirmed uint8 GeoTIFFs with 255 as NoData.
-                # Fall back to the documented GBLU NoData value if metadata omits it.
+                if src.count < 1 or src.crs is None:
+                    raise ValueError("band or CRS missing")
                 source_nodata = src.nodata
                 if source_nodata is None:
                     source_nodata = GBLU_SOURCE_NODATA
 
                 bounds = transform_bounds(src.crs, TARGET_CRS, *src.bounds, densify_pts=21)
                 window = destination_window(bounds)
-                if window is None:
-                    continue
-                row0, row1, col0, col1, dst_transform = window
-                tile = np.full(
-                    (row1 - row0, col1 - col0),
-                    OUTPUT_NODATA,
-                    dtype=np.uint16,
-                )
-                reproject(
-                    source=rasterio.band(src, 1),
-                    destination=tile,
-                    src_transform=src.transform,
-                    src_crs=src.crs,
-                    src_nodata=source_nodata,
-                    dst_transform=dst_transform,
-                    dst_crs=TARGET_CRS,
-                    dst_nodata=OUTPUT_NODATA,
-                    resampling=Resampling.mode,
-                    num_threads=2,
-                )
-                valid = tile != OUTPUT_NODATA
-                target = mosaic[row0:row1, col0:col1]
-                target[valid] = tile[valid]
-                processed += 1
-                if processed % 25 == 0 or processed == len(files):
-                    print(f"Processed {processed}/{len(files)} tiles: {path.name}")
+                if window is not None:
+                    row0, row1, col0, col1, dst_transform = window
+                    tile = np.full((row1 - row0, col1 - col0), OUTPUT_NODATA, dtype=np.uint16)
+                    reproject(
+                        source=rasterio.band(src, 1),
+                        destination=tile,
+                        src_transform=src.transform,
+                        src_crs=src.crs,
+                        src_nodata=source_nodata,
+                        dst_transform=dst_transform,
+                        dst_crs=TARGET_CRS,
+                        dst_nodata=OUTPUT_NODATA,
+                        resampling=Resampling.mode,
+                        num_threads=2,
+                    )
+                    valid = tile != OUTPUT_NODATA
+                    target = mosaic[row0:row1, col0:col1]
+                    target[valid] = tile[valid]
+            processed.add(rel)
         except Exception as exc:
-            print(f"WARNING: skipped {path}: {exc}")
+            failed.append({"file": rel, "error": str(exc)})
+            processed.add(rel)
+            print(f"WARNING: skipped {rel}: {exc}", flush=True)
+
+        visited_this_run += 1
+        if visited_this_run % checkpoint_every == 0:
+            save_checkpoint(mosaic, manifest_path, mosaic_path, processed, failed)
+        if visited_this_run % 5 == 0 or i == len(files):
+            print(f"進捗: {len(processed)}/{len(files)} タイル確認済み（今回 {visited_this_run}）", flush=True)
+
+    save_checkpoint(mosaic, manifest_path, mosaic_path, processed, failed)
 
     codes = np.unique(mosaic)
     codes = codes[codes != OUTPUT_NODATA]
@@ -147,16 +185,17 @@ def main():
                 "crs": TARGET_CRS,
                 "nodata_index": OUTPUT_NODATA,
                 "index_to_gblu_code": legend,
-                "processed_tiles": processed,
+                "processed_tiles": len(processed),
+                "failed_tiles": failed,
             },
             ensure_ascii=False,
             indent=2,
         ),
         encoding="utf-8",
     )
-    print(f"Created {image_path} ({image_path.stat().st_size / 1024 / 1024:.2f} MiB)")
-    print(f"Created {legend_path}")
-    print("The PNG stores palette indices, not RGB colors; use the legend to recover GBLU codes.")
+    print(f"Created {image_path} ({image_path.stat().st_size / 1024 / 1024:.2f} MiB)", flush=True)
+    print(f"Created {legend_path}", flush=True)
+    print("チェックポイントは出力フォルダに残ります。完了後も削除しないでください。", flush=True)
 
 
 if __name__ == "__main__":
