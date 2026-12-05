@@ -395,7 +395,7 @@ async function loadTerrain(){
   outputCanvas.width=width*2;
   outputCanvas.height=height*2;
   const outputContext=outputCanvas.getContext("2d");
-  const output=outputContext.createImageData(width,height);
+  const output=outputContext.createImageData(width*2,height*2);
   const src=source.data;
   const dst=output.data;
   const srcW=sourceCanvas.width;
