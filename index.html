@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WORLD DOMINION 0.5.5</title>
+<title>WORLD DOMINION 0.5.6</title>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
@@ -221,7 +221,7 @@ footer{
 <header>
  <div class="brand">WORLD <span>DOMINION</span></div>
  <div style="font-size:12px;color:var(--muted)">
-  Prototype 0.5.5 · Terrain & Historical World Engine
+  Prototype 0.5.6 · Terrain & Historical World Engine
  </div>
  <div id="date">紀元前3000年</div>
 </header>
@@ -262,7 +262,7 @@ footer{
  <div class="maplabel" id="maplabel">世界地図 · 読み込み中</div>
  <svg id="world"></svg>
  <button id="terrainToggle" class="terrain-toggle" type="button">⛰ 地形表示：OFF</button>
- <div class="terrain-note">標高表現・陰影・海底地形 · Esri World Terrain Base</div>
+ <div class="terrain-note">標高陰影・地形表現 · Esri World Hillshade</div>
  <div class="legend">
   <span style="color:#f2dfaa">●</span> 都市・集落<br>
   <span style="color:#e5c47d">●</span> 文化圏<br>
@@ -370,7 +370,7 @@ async function loadTerrain(){
  const image=new Image();
  image.crossOrigin="anonymous";
  const exportUrl=
-  "https://services.arcgisonline.com/arcgis/rest/services/World_Terrain_Base/MapServer/export"+
+  "https://services.arcgisonline.com/arcgis/rest/services/Elevation/World_Hillshade/MapServer/export"+
   "?bbox=-180,-85,180,85"+
   "&bboxSR=4326&imageSR=4326"+
   "&size=2048,1024&format=png32&transparent=false&f=image";
