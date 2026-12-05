@@ -221,7 +221,7 @@ footer{
 <header>
  <div class="brand">WORLD <span>DOMINION</span></div>
  <div style="font-size:12px;color:var(--muted)">
-  Prototype 0.5.9 · Terrain & Historical World Engine
+  Prototype 0.6.0 · Terrain & Historical World Engine
  </div>
  <div id="date">紀元前3000年</div>
 </header>
@@ -1129,11 +1129,13 @@ function renderHistory(){
 // ==========================================
 // 山脈・高原は世界規模の概略表示。
 // 厳密な地形境界ではなく、位置関係を示す参照線・概略面。
+// 高原の範囲は地形図を読みやすくするための概略ポリゴン。
+// 山地・盆地を含む厳密な地形区分線ではなく、代表的な高原域を示す。
 const terrainPlateaus=[
- {name:"チベット高原",coordinates:[[72,34],[77,36],[84,36],[91,34],[98,31],[96,28],[89,27],[82,29],[76,30],[72,34]]},
- {name:"イラン高原",coordinates:[[44,37],[51,39],[59,37],[64,32],[61,27],[54,25],[48,29],[44,37]]},
- {name:"エチオピア高原",coordinates:[[35,15],[39,17],[42,14],[41,8],[37,6],[34,9],[35,15]]},
- {name:"メキシコ高原",coordinates:[[-111,30],[-105,32],[-99,29],[-97,22],[-103,19],[-108,23],[-111,30]]}
+ {name:"チベット高原",coordinates:[[73,35],[77,36.5],[82,36.5],[87,35.5],[92,34.5],[97,32],[99,30],[96,28],[91,27.5],[86,28],[81,29],[77,30.5],[74,32.5],[73,35]]},
+ {name:"イラン高原",coordinates:[[44,37],[48,38.5],[53,38.5],[57,37.5],[61,35],[64,32],[63,29],[60,27],[56,25.5],[52,26],[48,28],[45,31],[44,34],[44,37]]},
+ {name:"エチオピア高原",coordinates:[[34,14],[36,16],[39,17.5],[42,15.5],[43,12.5],[41.5,9],[39,7],[36.5,7.5],[34.5,10],[34,14]]},
+ {name:"メキシコ高原",coordinates:[[-111,29],[-108,31.5],[-104,32.5],[-100,31.5],[-97,28.5],[-97,24],[-100,21.5],[-104,20],[-108,22],[-111,25],[-111,29]]}
 ];
 const terrainLines=[];
 
@@ -1151,14 +1153,17 @@ function renderTerrainFeatures(){
   .attr("class","terrain-plateau")
   .attr("d",d=>geoPath({type:"Polygon",coordinates:[d.coordinates]}))
   .attr("fill","#d9b66e")
-  .attr("fill-opacity",.17)
+  .attr("fill-opacity",.13)
   .attr("stroke","#e6c985")
-  .attr("stroke-opacity",.48)
-  .attr("stroke-width",.8)
+  .attr("stroke-opacity",.38)
+  .attr("stroke-width",.65)
   .attr("vector-effect","non-scaling-stroke");
 
  const terrainLabels=[
-  {name:"チベット高原",lon:88,lat:33},
+  {name:"チベット高原",lon:87,lat:32.5},
+  {name:"イラン高原",lon:55,lat:32},
+  {name:"エチオピア高原",lon:38.5,lat:12},
+  {name:"メキシコ高原",lon:-103.5,lat:26},
  ];
  terrainFeatureGroup.selectAll("text.terrain-label")
   .data(terrainLabels)
