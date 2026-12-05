@@ -29,6 +29,8 @@ HEIGHT = 1700
 WEST = -180.0
 NORTH = 85.0
 TARGET_CRS = "EPSG:4326"
+GBLU_SOURCE_NODATA = 255
+OUTPUT_NODATA = 0
 
 
 def destination_window(bounds):
@@ -79,25 +81,35 @@ def main():
             with rasterio.open(path) as src:
                 if src.count < 1:
                     continue
+                # GBLU v1.1 inspection confirmed uint8 GeoTIFFs with 255 as NoData.
+                # Fall back to the documented GBLU NoData value if metadata omits it.
+                source_nodata = src.nodata
+                if source_nodata is None:
+                    source_nodata = GBLU_SOURCE_NODATA
+
                 bounds = transform_bounds(src.crs, TARGET_CRS, *src.bounds, densify_pts=21)
                 window = destination_window(bounds)
                 if window is None:
                     continue
                 row0, row1, col0, col1, dst_transform = window
-                tile = np.zeros((row1 - row0, col1 - col0), dtype=np.uint16)
+                tile = np.full(
+                    (row1 - row0, col1 - col0),
+                    OUTPUT_NODATA,
+                    dtype=np.uint16,
+                )
                 reproject(
                     source=rasterio.band(src, 1),
                     destination=tile,
                     src_transform=src.transform,
                     src_crs=src.crs,
-                    src_nodata=src.nodata,
+                    src_nodata=source_nodata,
                     dst_transform=dst_transform,
                     dst_crs=TARGET_CRS,
-                    dst_nodata=0,
+                    dst_nodata=OUTPUT_NODATA,
                     resampling=Resampling.mode,
                     num_threads=2,
                 )
-                valid = tile != 0
+                valid = tile != OUTPUT_NODATA
                 target = mosaic[row0:row1, col0:col1]
                 target[valid] = tile[valid]
                 processed += 1
@@ -107,7 +119,7 @@ def main():
             print(f"WARNING: skipped {path}: {exc}")
 
     codes = np.unique(mosaic)
-    codes = codes[codes != 0]
+    codes = codes[codes != OUTPUT_NODATA]
     if len(codes) == 0:
         raise SystemExit("No valid class codes were read. Check the GeoTIFF CRS and input files.")
     if len(codes) > 254:
@@ -126,12 +138,14 @@ def main():
         json.dumps(
             {
                 "source": "Global Basic Landform Units (GBLU), version 1.1",
+                "source_dtype": "uint8",
+                "source_nodata": GBLU_SOURCE_NODATA,
                 "resolution_degrees": RESOLUTION,
                 "width": WIDTH,
                 "height": HEIGHT,
                 "bounds": [-180, -85, 180, 85],
                 "crs": TARGET_CRS,
-                "nodata_index": 0,
+                "nodata_index": OUTPUT_NODATA,
                 "index_to_gblu_code": legend,
                 "processed_tiles": processed,
             },
