@@ -893,33 +893,31 @@ function findLabelPosition(x,y,text,fontSize,preferredAnchor,offset){
 // ==========================================
 function createCultureGradients(){
  historicalCultures.forEach(d=>{
-  const center=projection([d.lon,d.lat]);
-  const edge=projection([d.lon+d.radius,d.lat]);
-  const radius=Math.max(1,Math.hypot(
-   edge[0]-center[0],edge[1]-center[1]
-  ));
-
+  // 各文化圏の図形自身を基準にすることで、投影座標やズーム変換に
+  // 依存せず、SVG側で確実にグラデーションを解決できるようにする。
   const gradient=defs.append("radialGradient")
    .attr("id","gradient-"+d.id)
-   .attr("gradientUnits","userSpaceOnUse")
-   .attr("cx",center[0])
-   .attr("cy",center[1])
-   .attr("r",radius);
+   .attr("gradientUnits","objectBoundingBox")
+   .attr("cx","50%")
+   .attr("cy","50%")
+   .attr("r","72%")
+   .attr("fx","50%")
+   .attr("fy","50%");
 
   gradient.append("stop")
    .attr("offset","0%")
    .attr("stop-color","#e6bd6e")
-   .attr("stop-opacity",.52);
+   .attr("stop-opacity",.58);
 
   gradient.append("stop")
    .attr("offset","45%")
    .attr("stop-color","#d6b36a")
-   .attr("stop-opacity",.37);
+   .attr("stop-opacity",.38);
 
   gradient.append("stop")
    .attr("offset","75%")
    .attr("stop-color","#d6b36a")
-   .attr("stop-opacity",.17);
+   .attr("stop-opacity",.16);
 
   gradient.append("stop")
    .attr("offset","100%")
