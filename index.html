@@ -1279,7 +1279,6 @@ async function loadMap(){
    });
 
   renderTerrainFeatures();
-  createCultureGradients();
   renderHistory();
 
   document.getElementById("maplabel").textContent=
@@ -1410,6 +1409,8 @@ document.getElementById("speed").onchange=startTimer;
 // ==========================================
 updateSidebar();
 updateYear();
+// 文化圏グラデーションは地図データ取得に依存させず、起動時に必ず生成する。
+createCultureGradients();
 startTimer();
 loadMap();
 
