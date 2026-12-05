@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WORLD DOMINION 0.5.7</title>
+<title>WORLD DOMINION 0.6.1</title>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
@@ -221,7 +221,7 @@ footer{
 <header>
  <div class="brand">WORLD <span>DOMINION</span></div>
  <div style="font-size:12px;color:var(--muted)">
-  Prototype 0.6.0 · Terrain & Historical World Engine
+  Prototype 0.6.1 · Historical World Engine
  </div>
  <div id="date">紀元前3000年</div>
 </header>
@@ -1159,27 +1159,6 @@ function renderTerrainFeatures(){
   .attr("stroke-width",.65)
   .attr("vector-effect","non-scaling-stroke");
 
- const terrainLabels=[
-  {name:"チベット高原",lon:87,lat:32.5},
-  {name:"イラン高原",lon:55,lat:32},
-  {name:"エチオピア高原",lon:38.5,lat:12},
-  {name:"メキシコ高原",lon:-103.5,lat:26},
- ];
- terrainFeatureGroup.selectAll("text.terrain-label")
-  .data(terrainLabels)
-  .join("text")
-  .attr("class","terrain-label")
-  .attr("x",d=>projection([d.lon,d.lat])[0])
-  .attr("y",d=>projection([d.lon,d.lat])[1])
-  .attr("text-anchor","middle")
-  .attr("font-size",9)
-  .attr("font-weight",700)
-  .attr("fill","#fff0c8")
-  .attr("stroke","#142b38")
-  .attr("stroke-width",2.8)
-  .attr("paint-order","stroke")
-  .attr("vector-effect","non-scaling-stroke")
-  .text(d=>d.name);
 }
 
 // ==========================================
