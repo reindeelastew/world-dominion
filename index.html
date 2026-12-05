@@ -221,7 +221,7 @@ footer{
 <header>
  <div class="brand">WORLD <span>DOMINION</span></div>
  <div style="font-size:12px;color:var(--muted)">
-  Prototype 0.5.7 · Terrain & Historical World Engine
+  Prototype 0.5.8 · Terrain & Historical World Engine
  </div>
  <div id="date">紀元前3000年</div>
 </header>
@@ -262,7 +262,7 @@ footer{
  <div class="maplabel" id="maplabel">世界地図 · 読み込み中</div>
  <svg id="world"></svg>
  <button id="terrainToggle" class="terrain-toggle" type="button">⛰ 地形表示：OFF</button>
- <div class="terrain-note">標高陰影・地形表現 · Esri World Hillshade</div>
+ <div class="terrain-note">地形表現 · Esri World Terrain Base</div>
  <div class="legend">
   <span style="color:#f2dfaa">●</span> 都市・集落<br>
   <span style="color:#e5c47d">●</span> 文化圏<br>
@@ -369,14 +369,11 @@ async function loadTerrain(){
  if(terrainReady)return true;
  const image=new Image();
  image.crossOrigin="anonymous";
- // World Hillshadeの標準座標系（Web Mercator）で画像を取得する。
- // 全球一括Export時の再投影による継ぎ目を避けるため、ネイティブ座標系で取得する。
- const mercatorLimit=20037508.342789244;
  const exportUrl=
-  "https://services.arcgisonline.com/arcgis/rest/services/Elevation/World_Hillshade/MapServer/export"+
-  "?bbox=-20037508.342789244,-20037508.342789244,20037508.342789244,20037508.342789244"+
-  "&bboxSR=3857&imageSR=3857"+
-  "&size=2048,2048&format=png32&transparent=false&f=image";
+  "https://services.arcgisonline.com/arcgis/rest/services/World_Terrain_Base/MapServer/export"+
+  "?bbox=-180,-85,180,85"+
+  "&bboxSR=4326&imageSR=4326"+
+  "&size=2048,1024&format=png32&transparent=false&f=image";
 
  try{
   await new Promise((resolve,reject)=>{
@@ -409,18 +406,11 @@ async function loadTerrain(){
     const geo=projection.invert([x+.5,y+.5]);
     if(!geo)continue;
     const lon=geo[0],lat=geo[1];
-    const maxMercatorLat=85.0511287798066;
-    if(lon < -180 || lon > 180 || lat < -maxMercatorLat || lat > maxMercatorLat)continue;
-
-    // 緯度経度をWeb Mercatorのメートル座標へ変換して元画像を参照。
-    const lonRad=lon*Math.PI/180;
-    const latRad=lat*Math.PI/180;
-    const mx=6378137*lonRad;
-    const my=6378137*Math.log(Math.tan(Math.PI/4+latRad/2));
+    if(lon < -180 || lon > 180 || lat < -85 || lat > 85)continue;
     const sx=Math.min(srcW-1,Math.max(0,
-     Math.floor((mx+mercatorLimit)/(2*mercatorLimit)*srcW)));
+     Math.floor((lon+180)/360*srcW)));
     const sy=Math.min(srcH-1,Math.max(0,
-     Math.floor((mercatorLimit-my)/(2*mercatorLimit)*srcH)));
+     Math.floor((85-lat)/170*srcH)));
     const si=(sy*srcW+sx)*4;
     const di=(y*width+x)*4;
     dst[di]=src[si];
@@ -1137,8 +1127,8 @@ function renderHistory(){
 // ==========================================
 // TERRAIN FEATURES: MAJOR RELIEF AND SEAFLOOR
 // ==========================================
-// 山脈・高原・海溝・海嶺は世界規模の概略表示。
-// 厳密な地形境界や測深データではなく、位置関係を示す参照線・概略面。
+// 山脈・高原は世界規模の概略表示。
+// 厳密な地形境界ではなく、位置関係を示す参照線・概略面。
 const terrainPlateaus=[
  {name:"チベット高原",coordinates:[[72,34],[77,36],[84,36],[91,34],[98,31],[96,28],[89,27],[82,29],[76,30],[72,34]]},
  {name:"イラン高原",coordinates:[[44,37],[51,39],[59,37],[64,32],[61,27],[54,25],[48,29],[44,37]]},
@@ -1157,15 +1147,6 @@ const terrainLines=[
  {name:"ロッキー山脈",type:"mountain",points:[[-112,60],[-114,52],[-112,45],[-109,38],[-106,32]]},
  {name:"アンデス山脈",type:"mountain",points:[[-78,8],[-77,0],[-75,-10],[-73,-20],[-71,-30],[-70,-40],[-72,-52]]},
  {name:"グレートディバイディング山脈",type:"mountain",points:[[145,-16],[148,-22],[151,-28],[149,-35]]},
- {name:"マリアナ海溝",type:"trench",points:[[142,22],[145,17],[147,12],[148,7]]},
- {name:"日本海溝",type:"trench",points:[[145,44],[146,38],[145,32],[143,27]]},
- {name:"ペルー・チリ海溝",type:"trench",points:[[-82,-5],[-81,-15],[-79,-25],[-77,-38],[-75,-48]]},
- {name:"トンガ・ケルマデック海溝",type:"trench",points:[[-174,-15],[-177,-25],[179,-35],[176,-40]]},
- {name:"アリューシャン海溝",type:"trench",points:[[-170,52],[-178,51],[174,50],[168,52]]},
- {name:"プエルトリコ海溝",type:"trench",points:[[-67,20],[-63,20],[-59,19]]},
- {name:"大西洋中央海嶺",type:"ridge",points:[[-35,65],[-30,45],[-28,25],[-25,5],[-18,-15],[-12,-35],[-8,-55]]},
- {name:"東太平洋海膨",type:"ridge",points:[[-110,30],[-112,10],[-110,-10],[-105,-30],[-100,-48]]},
- {name:"インド洋中央海嶺",type:"ridge",points:[[55,-35],[65,-25],[75,-15],[85,-8],[95,-15]]}
 ];
 
 function renderTerrainFeatures(){
@@ -1214,9 +1195,6 @@ function renderTerrainFeatures(){
   {name:"アンデス山脈",lon:-73,lat:-23},
   {name:"ロッキー山脈",lon:-110,lat:44},
   {name:"アルプス山脈",lon:11,lat:47},
-  {name:"マリアナ海溝",lon:149,lat:15},
-  {name:"大西洋中央海嶺",lon:-27,lat:-2},
-  {name:"ペルー・チリ海溝",lon:-82,lat:-29}
  ];
  terrainFeatureGroup.selectAll("text.terrain-label")
   .data(terrainLabels)
