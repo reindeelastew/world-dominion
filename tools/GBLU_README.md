@@ -9,6 +9,18 @@ https://zenodo.org/records/14874265
 
 The source is distributed as latitude-band ZIP files containing GeoTIFF tiles. Download the raster ZIP files and extract them into one folder. Do not put the original multi-gigabyte archives in this GitHub repository.
 
+## Confirmed source raster format
+
+The source inspection notebook was run against sample tiles. The inspected files reported:
+
+- CRS: EPSG:3857 (Web Mercator)
+- Pixel type: one-band uint8
+- NoData: 255
+- Observed class codes include 101, 102, 211, 221, 231, 242, and 252
+- Tile dimensions and geographic coverage vary by tile
+
+The converter uses the GeoTIFF NoData metadata (255 in the inspected files), with a fallback to 255 if that metadata is absent. It converts output NoData to index 0, keeping the original GBLU class codes in the legend.
+
 ## Convert
 
 Python 3.10+ is recommended.
@@ -29,7 +41,7 @@ The script produces:
 - `gblu_0.1deg.png`: 3600 × 1700, 8-bit palette-index raster. Pixel 0 means no data.
 - `gblu_legend.json`: maps each nonzero pixel index back to its original GBLU class code.
 
-Categorical data is resampled with nearest-mode aggregation, not bilinear interpolation, so class codes are not blended. The output is EPSG:4326, spanning longitude -180° to 180° and latitude 85°N to 85°S.
+Categorical data is resampled with mode aggregation, not bilinear interpolation, so class codes are not blended. The output is EPSG:4326, spanning longitude -180° to 180° and latitude 85°N to 85°S.
 
 ## Important
 
@@ -38,7 +50,6 @@ Categorical data is resampled with nearest-mode aggregation, not bilinear interp
 - Inspect the generated legend and a preview image before connecting it to the game. The game must map the actual GBLU class codes to terrain categories; do not assume that a numeric code directly means “plain”, “plateau”, or “mountain”.
 - Cite the GBLU authors and dataset when distributing derived data. Check the source record for the current license and attribution requirements.
 
-
 ## Inspect the source before conversion
 
-Open the [GBLU inspection notebook in Google Colab](https://colab.research.google.com/github/reindeelastew/world-dominion/blob/main/tools/inspect_gblu.ipynb) and run its cells from top to bottom. It downloads only the smallest ZIP archive from the Zenodo record, extracts it, and reports the actual GeoTIFF CRS, bounds, NoData value, and sample class codes. Use those results to validate or adjust the conversion script before attempting the full dataset.
+The [GBLU inspection notebook in Google Colab](https://colab.research.google.com/github/reindeelastew/world-dominion/blob/main/tools/inspect_gblu.ipynb) can be rerun to inspect the source metadata. It downloads only the smallest ZIP archive from the Zenodo record and reports the actual GeoTIFF CRS, bounds, NoData value, and sample class codes.
