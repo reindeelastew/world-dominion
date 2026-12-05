@@ -221,7 +221,7 @@ footer{
 <header>
  <div class="brand">WORLD <span>DOMINION</span></div>
  <div style="font-size:12px;color:var(--muted)">
-  Prototype 0.5.8 · Terrain & Historical World Engine
+  Prototype 0.5.9 · Terrain & Historical World Engine
  </div>
  <div id="date">紀元前3000年</div>
 </header>
@@ -1135,19 +1135,7 @@ const terrainPlateaus=[
  {name:"エチオピア高原",coordinates:[[35,15],[39,17],[42,14],[41,8],[37,6],[34,9],[35,15]]},
  {name:"メキシコ高原",coordinates:[[-111,30],[-105,32],[-99,29],[-97,22],[-103,19],[-108,23],[-111,30]]}
 ];
-const terrainLines=[
- {name:"ヒマラヤ山脈",type:"mountain",points:[[70,34],[75,34],[80,31],[85,29],[90,28],[95,28],[100,27]]},
- {name:"カラコルム山脈",type:"mountain",points:[[72,37],[76,36],[79,35],[82,36],[85,37]]},
- {name:"ヒンドゥークシュ山脈",type:"mountain",points:[[62,36],[66,36],[70,35],[73,36]]},
- {name:"天山山脈",type:"mountain",points:[[70,42],[76,42],[82,43],[88,42],[93,42]]},
- {name:"アルプス山脈",type:"mountain",points:[[5,44],[8,46],[12,47],[16,47]]},
- {name:"コーカサス山脈",type:"mountain",points:[[40,43],[44,43],[48,42]]},
- {name:"アトラス山脈",type:"mountain",points:[[-10,32],[-4,33],[2,34],[8,35],[12,36]]},
- {name:"ウラル山脈",type:"mountain",points:[[59,68],[60,62],[60,56],[59,51]]},
- {name:"ロッキー山脈",type:"mountain",points:[[-112,60],[-114,52],[-112,45],[-109,38],[-106,32]]},
- {name:"アンデス山脈",type:"mountain",points:[[-78,8],[-77,0],[-75,-10],[-73,-20],[-71,-30],[-70,-40],[-72,-52]]},
- {name:"グレートディバイディング山脈",type:"mountain",points:[[145,-16],[148,-22],[151,-28],[149,-35]]},
-];
+const terrainLines=[];
 
 function renderTerrainFeatures(){
  if(terrainFeatureGroup)terrainFeatureGroup.remove();
@@ -1169,32 +1157,8 @@ function renderTerrainFeatures(){
   .attr("stroke-width",.8)
   .attr("vector-effect","non-scaling-stroke");
 
- const line=d3.line()
-  .x(d=>projection(d)[0])
-  .y(d=>projection(d)[1])
-  .curve(d3.curveCatmullRom.alpha(.45));
-
- terrainFeatureGroup.selectAll("path.terrain-line")
-  .data(terrainLines)
-  .join("path")
-  .attr("class",d=>"terrain-line "+d.type)
-  .attr("d",d=>line(d.points))
-  .attr("fill","none")
-  .attr("stroke",d=>
-   d.type==="mountain"?"#f0d49a":
-   d.type==="trench"?"#5aa6c9":"#83c4d5"
-  )
-  .attr("stroke-width",d=>d.type==="mountain"?2.2:1.7)
-  .attr("stroke-opacity",d=>d.type==="mountain"?.9:.78)
-  .attr("stroke-dasharray",d=>d.type==="trench"?"4 3":d.type==="ridge"?"2 4":null)
-  .attr("vector-effect","non-scaling-stroke");
-
  const terrainLabels=[
-  {name:"ヒマラヤ山脈",lon:86,lat:30},
   {name:"チベット高原",lon:88,lat:33},
-  {name:"アンデス山脈",lon:-73,lat:-23},
-  {name:"ロッキー山脈",lon:-110,lat:44},
-  {name:"アルプス山脈",lon:11,lat:47},
  ];
  terrainFeatureGroup.selectAll("text.terrain-label")
   .data(terrainLabels)
