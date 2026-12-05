@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WORLD DOMINION 0.5.3</title>
+<title>WORLD DOMINION 0.5.4</title>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
@@ -96,6 +96,23 @@ button:hover,button.active{
 }
 
 #world:active{cursor:grabbing}
+.terrain-toggle{
+ position:absolute;left:12px;top:62px;z-index:12;
+ min-width:112px;font-size:11px;padding:8px 10px;
+ background:#182936ed;border-color:#71818a;
+ box-shadow:0 2px 8px #0005;
+}
+.terrain-toggle.active{
+ background:#6b6241;border-color:#d6b36a;color:#fff4d4;
+}
+.terrain-note{
+ position:absolute;left:12px;top:105px;z-index:11;
+ background:#142b38e8;border:1px solid var(--line);
+ border-radius:5px;padding:6px 8px;font-size:10px;
+ color:#c4d1d3;pointer-events:none;display:none;
+}
+#mapbox.terrain-mode .terrain-note{display:block}
+#mapbox.terrain-mode .legend{opacity:.78}
 
 .maplabel{
  position:absolute;top:12px;left:58px;
@@ -204,7 +221,7 @@ footer{
 <header>
  <div class="brand">WORLD <span>DOMINION</span></div>
  <div style="font-size:12px;color:var(--muted)">
-  Prototype 0.5.3 · Historical World Engine
+  Prototype 0.5.4 · Terrain & Historical World Engine
  </div>
  <div id="date">紀元前3000年</div>
 </header>
@@ -244,6 +261,8 @@ footer{
 <section id="mapbox">
  <div class="maplabel" id="maplabel">世界地図 · 読み込み中</div>
  <svg id="world"></svg>
+ <button id="terrainToggle" class="terrain-toggle" type="button">⛰ 地形表示：OFF</button>
+ <div class="terrain-note">陰影起伏図 · Esri World Hillshade</div>
  <div class="legend">
   <span style="color:#f2dfaa">●</span> 都市・集落<br>
   <span style="color:#e5c47d">●</span> 文化圏<br>
@@ -336,6 +355,120 @@ const historyGroup=rootGroup.append("g").attr("class","history-layer");
 const overlayGroup=svg.append("g").attr("class","screen-overlay");
 
 const defs=svg.append("defs");
+const mapboxElement=document.getElementById("mapbox");
+const terrainGroup=mapGroup.append("g")
+ .attr("class","terrain-layer")
+ .style("display","none");
+let terrainReady=false;
+let terrainEnabled=false;
+
+// Natural Earth投影に合わせて全球の陰影起伏画像を一度だけ再投影する。
+// 元画像は緯度経度座標、表示画像は現在のSVG投影座標。
+async function loadTerrain(){
+ if(terrainReady)return true;
+ const image=new Image();
+ image.crossOrigin="anonymous";
+ const exportUrl=
+  "https://services.arcgisonline.com/arcgis/rest/services/Elevation/World_Hillshade/MapServer/export"+
+  "?bbox=-180,-85,180,85"+
+  "&bboxSR=4326&imageSR=4326"+
+  "&size=2048,1024&format=png32&transparent=false&f=image";
+
+ try{
+  await new Promise((resolve,reject)=>{
+   image.onload=resolve;
+   image.onerror=()=>reject(new Error("陰影起伏画像を取得できません"));
+   image.src=exportUrl;
+  });
+
+  const sourceCanvas=document.createElement("canvas");
+  sourceCanvas.width=image.naturalWidth;
+  sourceCanvas.height=image.naturalHeight;
+  const sourceContext=sourceCanvas.getContext("2d",{willReadFrequently:true});
+  sourceContext.drawImage(image,0,0);
+  const source=sourceContext.getImageData(
+   0,0,sourceCanvas.width,sourceCanvas.height
+  );
+
+  const outputCanvas=document.createElement("canvas");
+  outputCanvas.width=width;
+  outputCanvas.height=height;
+  const outputContext=outputCanvas.getContext("2d");
+  const output=outputContext.createImageData(width,height);
+  const src=source.data;
+  const dst=output.data;
+  const srcW=sourceCanvas.width;
+  const srcH=sourceCanvas.height;
+
+  for(let y=0;y<height;y++){
+   for(let x=0;x<width;x++){
+    const geo=projection.invert([x+.5,y+.5]);
+    if(!geo)continue;
+    const lon=geo[0],lat=geo[1];
+    if(lon < -180 || lon > 180 || lat < -85 || lat > 85)continue;
+    const sx=Math.min(srcW-1,Math.max(0,
+     Math.floor((lon+180)/360*srcW)));
+    const sy=Math.min(srcH-1,Math.max(0,
+     Math.floor((85-lat)/170*srcH)));
+    const si=(sy*srcW+sx)*4;
+    const di=(y*width+x)*4;
+    dst[di]=src[si];
+    dst[di+1]=src[si+1];
+    dst[di+2]=src[si+2];
+    dst[di+3]=src[si+3];
+   }
+  }
+  outputContext.putImageData(output,0,0);
+
+  terrainGroup.append("image")
+   .attr("x",0).attr("y",0)
+   .attr("width",width).attr("height",height)
+   .attr("preserveAspectRatio","none")
+   .attr("href",outputCanvas.toDataURL("image/png"))
+   .attr("pointer-events","none");
+
+  terrainReady=true;
+  return true;
+ }catch(error){
+  console.warn("Terrain layer unavailable:",error);
+  document.getElementById("terrainToggle").textContent="⛰ 地形データ取得失敗";
+  document.getElementById("status").textContent=
+   "地形画像を取得できません。通常地図は利用できます。";
+  return false;
+ }
+}
+
+function setTerrainMode(enabled){
+ terrainEnabled=enabled;
+ terrainGroup.style("display",enabled?"":"none");
+ mapboxElement.classList.toggle("terrain-mode",enabled);
+ mapGroup.selectAll("path.country")
+  .attr("fill",enabled?"#829477":"#61757a")
+  .attr("fill-opacity",enabled?.42:1)
+  .attr("stroke",enabled?"#a6b39a":"#425960")
+  .attr("stroke-opacity",enabled?.82:1);
+ const button=document.getElementById("terrainToggle");
+ button.classList.toggle("active",enabled);
+ button.textContent=enabled?"⛰ 地形表示：ON":"⛰ 地形表示：OFF";
+ document.getElementById("maplabel").textContent=
+  enabled?"世界地図 · 地形表示":"世界地図 · 通常表示";
+}
+
+document.getElementById("terrainToggle").onclick=async()=>{
+ const button=document.getElementById("terrainToggle");
+ if(terrainEnabled){
+  setTerrainMode(false);
+  return;
+ }
+ if(!terrainReady){
+  button.textContent="⛰ 地形データ読込中…";
+  button.disabled=true;
+  const ok=await loadTerrain();
+  button.disabled=false;
+  if(!ok)return;
+ }
+ setTerrainMode(true);
+};
 
 // ==========================================
 // 3. CULTURES
@@ -1009,8 +1142,10 @@ async function loadMap(){
    .join("path")
    .attr("class","country")
    .attr("d",path)
-   .attr("fill","#61757a")
-   .attr("stroke","#425960")
+   .attr("fill",terrainEnabled?"#829477":"#61757a")
+   .attr("fill-opacity",terrainEnabled?.42:1)
+   .attr("stroke",terrainEnabled?"#a6b39a":"#425960")
+   .attr("stroke-opacity",terrainEnabled?.82:1)
    .attr("stroke-width",.5)
    .attr("vector-effect","non-scaling-stroke")
    .on("click",(event,d)=>{
