@@ -50,6 +50,10 @@ Categorical data is resampled with mode aggregation, not bilinear interpolation,
 - Inspect the generated legend and a preview image before connecting it to the game. The game must map the actual GBLU class codes to terrain categories; do not assume that a numeric code directly means “plain”, “plateau”, or “mountain”.
 - Cite the GBLU authors and dataset when distributing derived data. Check the source record for the current license and attribution requirements.
 
-## Inspect the source before conversion
+## Run the full conversion in Google Colab
 
-The [GBLU inspection notebook in Google Colab](https://colab.research.google.com/github/reindeelastew/world-dominion/blob/main/tools/inspect_gblu.ipynb) can be rerun to inspect the source metadata. It downloads only the smallest ZIP archive from the Zenodo record and reports the actual GeoTIFF CRS, bounds, NoData value, and sample class codes.
+Open the [GBLU full conversion notebook in Google Colab](https://colab.research.google.com/github/reindeelastew/world-dominion/blob/main/tools/prepare_gblu_colab.ipynb). Run the cells from top to bottom. It downloads every ZIP listed in the Zenodo record, checks file sizes and MD5 checksums when provided, extracts the GeoTIFF tiles, runs this converter, displays a preview, and packages the PNG and JSON into `GBLU_game_data.zip`.
+
+The notebook keeps a completion marker for each extracted ZIP so you can rerun it in the same Colab runtime without repeating completed archives. If the runtime is reset, its temporary files are lost and the downloads must be repeated. Make sure the Colab runtime has enough free disk space before starting. The complete source download and conversion may take a long time.
+
+The [GBLU inspection notebook](https://colab.research.google.com/github/reindeelastew/world-dominion/blob/main/tools/inspect_gblu.ipynb) remains available for checking a small sample of source tiles.
