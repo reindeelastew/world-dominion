@@ -166,6 +166,17 @@ footer{
 }
 #year{color:var(--gold);font-weight:bold;min-width:110px}
 #speed{width:auto}
+.founding-mode #world{cursor:crosshair}
+.founding-modal{position:fixed;inset:0;z-index:1000;background:#07131dcc;display:flex;align-items:center;justify-content:center;padding:18px}
+.founding-modal[hidden]{display:none}
+.founding-card{width:min(420px,100%);background:#192b37;border:1px solid #647985;border-radius:12px;padding:20px;box-shadow:0 16px 50px #0009}
+.founding-card h2{margin:0 0 8px;font-size:19px}
+.founding-card p{color:var(--muted);font-size:12px;line-height:1.6;margin:0 0 16px}
+.founding-card label{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px}
+.founding-card input{width:100%;background:#10212b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:10px}
+.founding-card input[type=color]{height:42px;padding:4px}
+.founding-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.founding-actions button.primary{background:#655536;border-color:var(--gold)}
 
 .city-point{cursor:pointer}
 .culture-area{cursor:pointer}
@@ -248,6 +259,7 @@ footer{
  <button class="nav" id="reset">全世界を表示</button>
  <button class="nav" id="zoomIn">＋ 拡大</button>
  <button class="nav" id="zoomOut">－ 縮小</button>
+ <button class="nav" id="createNation">＋ 好きな場所に建国</button>
 
  <div class="section">DATABASE</div>
  <div style="font-size:11px;color:var(--muted);line-height:1.8">
@@ -295,6 +307,21 @@ footer{
 <button class="sidebar-toggle" id="toggleRight"
  title="情報パネルを開閉" aria-label="情報パネルを開閉">›</button>
 </main>
+
+<div id="foundingModal" class="founding-modal" hidden>
+ <form id="foundingForm" class="founding-card">
+  <h2>新しい国家を建国</h2>
+  <p id="foundingLocationText">選択地点</p>
+  <label for="nationName">国家名</label>
+  <input id="nationName" maxlength="40" required placeholder="例：新興王国">
+  <label for="nationColor">国家カラー</label>
+  <input id="nationColor" type="color" value="#d6a34a">
+  <div class="founding-actions">
+   <button type="button" id="cancelFounding">キャンセル</button>
+   <button type="submit" class="primary">建国する</button>
+  </div>
+ </form>
+</div>
 
 <footer>
  <button id="pause" style="width:43px">▶</button>
@@ -780,6 +807,24 @@ const historicalPolities=[
 ];
 
 // ==========================================
+// PLAYER-CREATED NATIONS
+// ==========================================
+const PLAYER_NATION_STORAGE_KEY="world-dominion-player-nations-v1";
+let playerNations=[];
+try{
+ const saved=JSON.parse(localStorage.getItem(PLAYER_NATION_STORAGE_KEY)||"[]");
+ if(Array.isArray(saved)){
+  playerNations=saved.filter(d=>
+   d&&typeof d.name==="string"&&
+   Number.isFinite(d.lon)&&Number.isFinite(d.lat)&&
+   Number.isFinite(d.start)&&typeof d.color==="string"
+  );
+ }
+}catch(error){
+ console.warn("Saved player nations could not be loaded:",error);
+}
+
+// ==========================================
 // 8. TRADE NETWORKS
 // ==========================================
 const tradeNetworks=[
@@ -979,6 +1024,13 @@ function updateScreenMarkers(transform){
     fontSize:12,offset:20,anchor:"middle",priority:0
    });
   });
+  playerNations.forEach(d=>{
+   const point=transform.apply(projection([d.lon,d.lat]));
+   labelData.push({
+    type:"player-nation",data:d,x:point[0],y:point[1],
+    fontSize:13,offset:20,anchor:"middle",priority:-1
+   });
+  });
  }
 
  if(showCities){
@@ -1020,7 +1072,8 @@ function updateScreenMarkers(transform){
   .attr("dominant-baseline","middle")
   .attr("fill",d=>
    d.type==="city"?"#fff2d0":
-   d.type==="polity"?"#fff0c6":"#ffe3a4"
+   d.type==="polity"?"#fff0c6":
+   d.type==="player-nation"?"#ffffff":"#ffe3a4"
   )
   .attr("font-size",d=>d.fontSize)
   .attr("pointer-events","none")
@@ -1035,6 +1088,88 @@ const zoom=d3.zoom()
 });
 
 svg.call(zoom);
+
+// 建国モード中だけ地図全体をクリック受付レイヤーにする。
+const placementLayer=svg.append("g").attr("class","nation-placement-layer")
+ .style("pointer-events","none");
+placementLayer.append("rect")
+ .attr("x",0).attr("y",0).attr("width",width).attr("height",height)
+ .attr("fill","transparent")
+ .on("click",(event)=>{
+  if(!foundingMode)return;
+  event.stopPropagation();
+  const screenPoint=d3.pointer(event,svg.node());
+  const mapPoint=d3.zoomTransform(svg.node()).invert(screenPoint);
+  const location=projection.invert(mapPoint);
+  if(!location||!Number.isFinite(location[0])||!Number.isFinite(location[1]))return;
+  pendingFoundingLocation={lon:location[0],lat:location[1]};
+  foundingMode=false;
+  placementLayer.style("pointer-events","none");
+  mapboxElement.classList.remove("founding-mode");
+  document.getElementById("createNation").classList.remove("active");
+  document.getElementById("foundingLocationText").textContent=
+   "建国地点："+location[1].toFixed(2)+"° N/S, "+location[0].toFixed(2)+"° E/W";
+  document.getElementById("foundingModal").hidden=false;
+  document.getElementById("nationName").value="";
+  document.getElementById("nationName").focus();
+ });
+
+let foundingMode=false;
+let pendingFoundingLocation=null;
+document.getElementById("createNation").onclick=()=>{
+ foundingMode=!foundingMode;
+ placementLayer.style("pointer-events",foundingMode?"all":"none");
+ mapboxElement.classList.toggle("founding-mode",foundingMode);
+ document.getElementById("createNation").classList.toggle("active",foundingMode);
+ document.getElementById("maplabel").textContent=foundingMode?
+  "建国モード · 地図上の好きな地点をクリック":"世界地図";
+ document.getElementById("status").textContent=foundingMode?
+  "建国地点を選択してください。キャンセルする場合は左メニューのボタンを再度押します。":
+  "建国モードを終了しました。";
+};
+
+document.getElementById("cancelFounding").onclick=()=>{
+ document.getElementById("foundingModal").hidden=true;
+ pendingFoundingLocation=null;
+};
+document.getElementById("foundingForm").addEventListener("submit",event=>{
+ event.preventDefault();
+ if(!pendingFoundingLocation)return;
+ const name=document.getElementById("nationName").value.trim();
+ if(!name)return;
+ const nation={
+  id:"player-"+Date.now(),
+  name,
+  lon:pendingFoundingLocation.lon,
+  lat:pendingFoundingLocation.lat,
+  radius:2.2,
+  color:document.getElementById("nationColor").value,
+  start:year
+ };
+ playerNations.push(nation);
+ try{
+  localStorage.setItem(PLAYER_NATION_STORAGE_KEY,JSON.stringify(playerNations));
+ }catch(error){
+  console.warn("Player nation could not be saved:",error);
+ }
+ document.getElementById("foundingModal").hidden=true;
+ pendingFoundingLocation=null;
+ historyMode="politics";
+ activeLayer="political";
+ document.querySelectorAll("[data-layer]").forEach(b=>
+  b.classList.toggle("active",b.dataset.layer==="political"));
+ document.querySelectorAll("[data-history]").forEach(b=>
+  b.classList.toggle("active",b.dataset.history==="politics"));
+ document.getElementById("maplabel").textContent="世界地図 · 政治組織";
+ document.getElementById("status").textContent=
+  "建国完了： "+nation.name+" / 建国地点 "+nation.lat.toFixed(2)+", "+nation.lon.toFixed(2);
+ renderHistory();
+ selectObject(nation.name,"プレイヤー建国国家",
+  "プレイヤーが建国した仮設国家です。\n\n建国年："+yearLabel(nation.start)+
+  "\n中心座標："+nation.lat.toFixed(2)+"°, "+nation.lon.toFixed(2)+"°"+
+  "\n\n円形領域は仮の表示で、実際の国境・支配範囲を表すものではありません。",
+  "建国地点");
+});
 
 // ==========================================
 // 13. HISTORY RENDERING
@@ -1129,6 +1264,28 @@ function renderPolities(){
   .on("click",(event,d)=>{
    event.stopPropagation();
    selectPolity(d);
+  });
+
+ // プレイヤーが建国した国家は、暫定的な円形領域として表示する。
+ polityGroup.selectAll("path.player-nation")
+  .data(playerNations)
+  .join("path")
+  .attr("class","polity-core player-nation")
+  .attr("d",d=>path(d3.geoCircle().center([d.lon,d.lat]).radius(d.radius||2.2)()))
+  .attr("fill",d=>d.color)
+  .attr("fill-opacity",.24)
+  .attr("stroke",d=>d.color)
+  .attr("stroke-opacity",1)
+  .attr("stroke-width",2)
+  .attr("stroke-dasharray","none")
+  .on("click",(event,d)=>{
+   event.stopPropagation();
+   selectObject(d.name,"プレイヤー建国国家",
+    "プレイヤーが建国した仮設国家です。\n\n建国年："+yearLabel(d.start)+
+    "\n中心座標："+d.lat.toFixed(2)+"°, "+d.lon.toFixed(2)+"°"+
+    "\n\n現在の円形領域は仮の表示で、実際の国境・支配範囲を表すものではありません。",
+    "建国地点"
+   );
   });
 }
 
