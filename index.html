@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WORLD DOMINION 0.6.3</title>
+<title>WORLD DOMINION 0.6.4</title>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
@@ -221,7 +221,7 @@ footer{
 <header>
  <div class="brand">WORLD <span>DOMINION</span></div>
  <div style="font-size:12px;color:var(--muted)">
-  Prototype 0.6.3 · Historical World Engine
+  Prototype 0.6.4 · Historical World Engine
  </div>
  <div id="date">紀元前3000年</div>
 </header>
@@ -1152,11 +1152,11 @@ function renderTerrainFeatures(){
   .join("path")
   .attr("class","terrain-plateau")
   .attr("d",d=>geoPath({type:"Polygon",coordinates:[d.coordinates]}))
-  .attr("fill","#d9b66e")
-  .attr("fill-opacity",.13)
-  .attr("stroke","#e6c985")
-  .attr("stroke-opacity",.38)
-  .attr("stroke-width",.65)
+  .attr("fill","#c58b58")
+  .attr("fill-opacity",.22)
+  .attr("stroke","#edc18d")
+  .attr("stroke-opacity",.58)
+  .attr("stroke-width",.8)
   .attr("vector-effect","non-scaling-stroke");
 
 }
